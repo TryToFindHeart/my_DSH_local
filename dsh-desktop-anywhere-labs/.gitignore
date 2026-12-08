@@ -1,0 +1,42 @@
+# 依赖
+node_modules/
+**/node_modules/
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+.pnp.*
+*.tsbuildinfo
+
+# 构建产物
+.build/
+lib/
+dist/
+dist-*/
+**/dist/
+**/dist-*/
+**/lib/
+.desktop-build/
+.desktop-next/
+dsh-desktop-next/.desktop-next/
+dsh-plugin-desktop/.desktop-build/
+dsh-plugin-desktop-beta/.desktop-build/
+
+# 内核构建产物（deepseek-harness 用 pnpm 构建，不进仓）
+deepseek-harness/node_modules/
+deepseek-harness/packages/**/lib/
+deepseek-harness/packages/**/dist/
+deepseek-harness/**/*.tsbuildinfo
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+*.tmp
+
+# 本机离线依赖目录（不在本仓，仅交付目录用）
+_offline/
