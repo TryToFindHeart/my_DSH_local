@@ -1,28 +1,37 @@
-# 依赖
-node_modules/
-**/node_modules/
+# 依赖与构建缓存（精确路径，避免误伤 src 下的源码目录）
+.DS_Store
 .yarn/*
 !.yarn/patches
 !.yarn/plugins
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
-.pnp.*
+node_modules/
+**/node_modules/
 *.tsbuildinfo
-
-# 构建产物
+.pnp.*
 .build/
-lib/
-dist/
-dist-*/
-**/dist/
-**/dist-*/
-**/lib/
-.desktop-build/
-.desktop-next/
+
+# 各 workspace 的构建产物（只忽略包根下的 lib/dist，不动 src 内部）
+dsh-plugin-desktop/dist/
+dsh-plugin-desktop/dist-*/
+dsh-plugin-desktop/lib/
+dsh-plugin-desktop-beta/dist/
+dsh-plugin-desktop-beta/dist-*/
+dsh-plugin-desktop-beta/lib/
+dsh-community-market/lib/
+dsh-community-market/dist/
+dsh-community-fabric/lib/
+dsh-community-fabric/dist/
+dsh-desktop-next/lib/
+dsh-desktop-next/dist/
 dsh-desktop-next/.desktop-next/
+dsh-desktop-next/.desktop-build/
 dsh-plugin-desktop/.desktop-build/
+dsh-plugin-desktop-beta/.desktop-next/
 dsh-plugin-desktop-beta/.desktop-build/
+
+.env.yarn
 
 # 内核构建产物（deepseek-harness 用 pnpm 构建，不进仓）
 deepseek-harness/node_modules/
@@ -31,7 +40,6 @@ deepseek-harness/packages/**/dist/
 deepseek-harness/**/*.tsbuildinfo
 
 # 系统与编辑器
-.DS_Store
 Thumbs.db
 .idea/
 .vscode/
