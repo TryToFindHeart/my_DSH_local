@@ -138,12 +138,13 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $bundleRoot = Join-Path $env:GITHUB_WORKSPACE '.desktop-build\nsis-bundle'
+          $archive = Join-Path $env:GITHUB_WORKSPACE '.desktop-build\nsis-bundle-3.12.tar.gz'
+          New-Item -ItemType Directory -Force -Path (Split-Path $archive) | Out-Null
           if (Test-Path (Join-Path $bundleRoot 'elevate.exe')) {
             Write-Host "NSIS bundle already prepared: $bundleRoot"
             "ELECTRON_BUILDER_NSIS_DIR=$bundleRoot" >> $env:GITHUB_ENV
             return
           }
-          $archive = Join-Path $env:GITHUB_WORKSPACE '.desktop-build\nsis-bundle-3.12.tar.gz'
           $url = 'https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis@1.2.1/nsis-bundle-3.12.tar.gz'
           Invoke-WebRequest -Uri $url -OutFile $archive -UseBasicParsing
           New-Item -ItemType Directory -Force -Path $bundleRoot | Out-Null
