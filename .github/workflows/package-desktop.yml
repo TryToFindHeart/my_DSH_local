@@ -129,29 +129,31 @@ jobs:
       # electron-builder 26.15.7 在 Windows runner 上自行下载/解压 nsis-bundle-3.12.tar.gz
       # 时会漏掉根级 elevate.exe（moveDirAtomic 回退与 cache state 竞态），导致 dist:win 在
       # NSIS 阶段报 ENOENT ...\nsis-bundle-3.12-wfwns\elevate.exe。
-      # 解法：我们自己在固定目录解压一份【完整】的 nsis bundle，并用官方支持的
-      # ELECTRON_BUILDER_NSIS_DIR 环境变量覆盖，让 electron-builder 直接用这份，
-      # 不再走它自己的解压/缓存路径。
+      # 解法：我们自己在【workspace 内稳定目录】解压一份完整的 nsis bundle，并用官方支持的
+      # ELECTRON_BUILDER_NSIS_DIR 覆盖。注意：曾用 RUNNER_TEMP 目录，env 虽被 electron-builder
+      # 读到，但打包子进程 copyfile 时源文件报 ENOENT（RUNNER_TEMP 在子进程不可达/被清理），
+      # 所以改为固定在 $GITHUB_WORKSPACE\.desktop-build\nsis-bundle，进程间稳定可达。
       - name: Prepare complete NSIS bundle (override ELECTRON_BUILDER_NSIS_DIR)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $bundleRoot = Join-Path $env:RUNNER_TEMP 'nsis-bundle'
+          $bundleRoot = Join-Path $env:GITHUB_WORKSPACE '.desktop-build\nsis-bundle'
           if (Test-Path (Join-Path $bundleRoot 'elevate.exe')) {
             Write-Host "NSIS bundle already prepared: $bundleRoot"
-            "NSIS_DIR=$bundleRoot" >> $env:GITHUB_ENV
+            "ELECTRON_BUILDER_NSIS_DIR=$bundleRoot" >> $env:GITHUB_ENV
             return
           }
-          $archive = Join-Path $env:RUNNER_TEMP 'nsis-bundle-3.12.tar.gz'
+          $archive = Join-Path $env:GITHUB_WORKSPACE '.desktop-build\nsis-bundle-3.12.tar.gz'
           $url = 'https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis@1.2.1/nsis-bundle-3.12.tar.gz'
           Invoke-WebRequest -Uri $url -OutFile $archive -UseBasicParsing
           New-Item -ItemType Directory -Force -Path $bundleRoot | Out-Null
           # tar.gz 顶层为 nsis-bundle/，strip 掉该层，使 elevate.exe 落在 bundleRoot 根
           tar.exe -xzf $archive -C $bundleRoot --strip-components=1
-          if (-not (Test-Path (Join-Path $bundleRoot 'elevate.exe'))) {
+          $elevate = Join-Path $bundleRoot 'elevate.exe'
+          if (-not (Test-Path $elevate)) {
             throw "elevate.exe not found after extracting NSIS bundle"
           }
-          Write-Host "NSIS bundle prepared at $bundleRoot (elevate.exe $((Get-Item (Join-Path $bundleRoot 'elevate.exe')).Length) bytes)"
+          Write-Host "NSIS bundle prepared at $bundleRoot (elevate.exe $((Get-Item $elevate).Length) bytes)"
           "ELECTRON_BUILDER_NSIS_DIR=$bundleRoot" >> $env:GITHUB_ENV
 
       - name: Build Windows installer + portable
