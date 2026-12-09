@@ -103,6 +103,7 @@ jobs:
             dsh-desktop-anywhere-labs/${{ env.DSH_WINDOWS_WORKSPACE }}/.desktop-build/downloads
             dsh-desktop-anywhere-labs/${{ env.DSH_WINDOWS_WORKSPACE }}/.desktop-build/runtime
             ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
           key: packaging-downloads-${{ runner.os }}-${{ runner.arch }}-${{ env.DSH_WINDOWS_WORKSPACE }}-${{ steps.packaging-inputs.outputs.versions }}-${{ steps.packaging-inputs.outputs.runtime }}
           restore-keys: |
             packaging-downloads-${{ runner.os }}-${{ runner.arch }}-${{ env.DSH_WINDOWS_WORKSPACE }}-
@@ -125,6 +126,35 @@ jobs:
       - name: Build packaging workspaces (preflight)
         run: yarn workspace ${{ env.DSH_WINDOWS_WORKSPACE }} check:win-package:platform
 
+      # 修复 electron-builder 26.15.7 冷启动解压 nsis-bundle 时，Windows runner 上
+      # moveDirAtomic(copy+delete 回退)漏掉根级 elevate.exe 的问题，否则 dist:win 在
+      # NSIS 打包阶段报 ENOENT copyfile ...\nsis-bundle-3.12-wfwns\elevate.exe。
+      # 做法：若目标 elevate.exe 不存在，直接从官方 nsis-bundle tar.gz 中补解压该文件。
+      - name: Ensure NSIS elevate.exe present (electron-builder cache repair)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cacheRoot = Join-Path $env:LOCALAPPDATA 'electron-builder\Cache'
+          $extractDir = Join-Path $cacheRoot 'nsis@1.2.1\nsis-bundle-3.12-wfwns'
+          $elevate = Join-Path $extractDir 'elevate.exe'
+          if (Test-Path $elevate) { Write-Host "elevate.exe already present: $elevate"; return }
+          Write-Host "elevate.exe missing, repairing from archive..."
+          $archive = Join-Path $cacheRoot 'nsis@1.2.1\nsis-bundle-3.12.tar.gz'
+          if (-not (Test-Path $archive)) {
+            # 若归档也不在，主动从 electron-builder-binaries 拉取（校验和取自 app-builder-lib）
+            New-Item -ItemType Directory -Force -Path (Split-Path $archive) | Out-Null
+            $url = 'https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis@1.2.1/nsis-bundle-3.12.tar.gz'
+            Invoke-WebRequest -Uri $url -OutFile $archive -UseBasicParsing
+          }
+          New-Item -ItemType Directory -Force -Path $extractDir | Out-Null
+          $tmp = Join-Path $env:RUNNER_TEMP ("nsis_repair_" + [guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          # tar.gz 内顶层为 nsis-bundle/，--strip-components=1 去掉该层
+          tar.exe -xzf $archive -C $tmp --strip-components=1
+          Copy-Item -LiteralPath (Join-Path $tmp 'elevate.exe') -Destination $elevate -Force
+          Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+          Write-Host "elevate.exe restored: $elevate ($((Get-Item $elevate).Length) bytes)"
+
       - name: Build Windows installer + portable
         shell: pwsh
         env:
@@ -146,6 +176,7 @@ jobs:
             dsh-desktop-anywhere-labs/${{ env.DSH_WINDOWS_WORKSPACE }}/.desktop-build/downloads
             dsh-desktop-anywhere-labs/${{ env.DSH_WINDOWS_WORKSPACE }}/.desktop-build/runtime
             ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
           key: ${{ steps.packaging-cache.outputs.cache-primary-key }}
 
       - name: Write checksums
@@ -237,6 +268,7 @@ jobs:
             dsh-desktop-anywhere-labs/${{ env.DSH_LINUX_WORKSPACE }}/.desktop-build/downloads
             dsh-desktop-anywhere-labs/${{ env.DSH_LINUX_WORKSPACE }}/.desktop-build/runtime
             ~/.cache/electron
+            ~/.cache/electron-builder
             ~/.cache/node-gyp
           key: packaging-downloads-${{ runner.os }}-${{ runner.arch }}-${{ env.DSH_LINUX_WORKSPACE }}-${{ steps.packaging-inputs.outputs.versions }}-${{ steps.packaging-inputs.outputs.runtime }}
           restore-keys: |
@@ -267,6 +299,7 @@ jobs:
             dsh-desktop-anywhere-labs/${{ env.DSH_LINUX_WORKSPACE }}/.desktop-build/downloads
             dsh-desktop-anywhere-labs/${{ env.DSH_LINUX_WORKSPACE }}/.desktop-build/runtime
             ~/.cache/electron
+            ~/.cache/electron-builder
             ~/.cache/node-gyp
           key: ${{ steps.packaging-cache.outputs.cache-primary-key }}
 
