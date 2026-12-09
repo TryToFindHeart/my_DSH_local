@@ -103,7 +103,6 @@ jobs:
             dsh-desktop-anywhere-labs/${{ env.DSH_WINDOWS_WORKSPACE }}/.desktop-build/downloads
             dsh-desktop-anywhere-labs/${{ env.DSH_WINDOWS_WORKSPACE }}/.desktop-build/runtime
             ~/AppData/Local/electron/Cache
-            ~/AppData/Local/electron-builder/Cache
           key: packaging-downloads-${{ runner.os }}-${{ runner.arch }}-${{ env.DSH_WINDOWS_WORKSPACE }}-${{ steps.packaging-inputs.outputs.versions }}-${{ steps.packaging-inputs.outputs.runtime }}
           restore-keys: |
             packaging-downloads-${{ runner.os }}-${{ runner.arch }}-${{ env.DSH_WINDOWS_WORKSPACE }}-
@@ -147,7 +146,6 @@ jobs:
             dsh-desktop-anywhere-labs/${{ env.DSH_WINDOWS_WORKSPACE }}/.desktop-build/downloads
             dsh-desktop-anywhere-labs/${{ env.DSH_WINDOWS_WORKSPACE }}/.desktop-build/runtime
             ~/AppData/Local/electron/Cache
-            ~/AppData/Local/electron-builder/Cache
           key: ${{ steps.packaging-cache.outputs.cache-primary-key }}
 
       - name: Write checksums
@@ -239,7 +237,6 @@ jobs:
             dsh-desktop-anywhere-labs/${{ env.DSH_LINUX_WORKSPACE }}/.desktop-build/downloads
             dsh-desktop-anywhere-labs/${{ env.DSH_LINUX_WORKSPACE }}/.desktop-build/runtime
             ~/.cache/electron
-            ~/.cache/electron-builder
             ~/.cache/node-gyp
           key: packaging-downloads-${{ runner.os }}-${{ runner.arch }}-${{ env.DSH_LINUX_WORKSPACE }}-${{ steps.packaging-inputs.outputs.versions }}-${{ steps.packaging-inputs.outputs.runtime }}
           restore-keys: |
@@ -270,7 +267,6 @@ jobs:
             dsh-desktop-anywhere-labs/${{ env.DSH_LINUX_WORKSPACE }}/.desktop-build/downloads
             dsh-desktop-anywhere-labs/${{ env.DSH_LINUX_WORKSPACE }}/.desktop-build/runtime
             ~/.cache/electron
-            ~/.cache/electron-builder
             ~/.cache/node-gyp
           key: ${{ steps.packaging-cache.outputs.cache-primary-key }}
 
