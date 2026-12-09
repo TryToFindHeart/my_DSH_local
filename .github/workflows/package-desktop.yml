@@ -126,38 +126,22 @@ jobs:
       - name: Build packaging workspaces (preflight)
         run: yarn workspace ${{ env.DSH_WINDOWS_WORKSPACE }} check:win-package:platform
 
-      # electron-builder 26.15.7 在 Windows runner 上自行下载/解压 nsis-bundle-3.12.tar.gz
-      # 时会漏掉根级 elevate.exe（moveDirAtomic 回退与 cache state 竞态），导致 dist:win 在
-      # NSIS 阶段报 ENOENT ...\nsis-bundle-3.12-wfwns\elevate.exe。
-      # 解法：我们自己在【workspace 内稳定目录】解压一份完整的 nsis bundle，并用官方支持的
-      # ELECTRON_BUILDER_NSIS_DIR 覆盖。注意：曾用 RUNNER_TEMP 目录，env 虽被 electron-builder
-      # 读到，但打包子进程 copyfile 时源文件报 ENOENT（RUNNER_TEMP 在子进程不可达/被清理），
-      # 所以改为固定在 $GITHUB_WORKSPACE\.desktop-build\nsis-bundle，进程间稳定可达。
-      - name: Prepare complete NSIS bundle (override ELECTRON_BUILDER_NSIS_DIR)
+      # 与官方 CI 保持一致：dist:win 正常生成 win-unpacked（不设 REUSE_UNPACKED），
+      # dist:win-portable 才复用已生成的 win-unpacked（设 REUSE_UNPACKED=1）。
+      # 早前把 REUSE_UNPACKED 同时作用于 dist:win，会强制 --prepackaged 复用未完整生成的
+      # win-unpacked，导致 electron-builder 在 CopyElevateHelper 复制 elevate.exe 时目标
+      # resources 未就绪而报 ENOENT。拆分两步即恢复官方正常路径。
+      - name: Build Windows installer
         shell: pwsh
+        env:
+          DSH_PACKAGE_CHECK_ALREADY_RAN: '1'
+          DSH_WINDOWS_PACKAGE_COMPRESSION: normal
+          DSH_DESKTOP_PACKAGING_RUN_DIR: ${{ runner.temp }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $bundleRoot = Join-Path $env:GITHUB_WORKSPACE '.desktop-build\nsis-bundle'
-          $archive = Join-Path $env:GITHUB_WORKSPACE '.desktop-build\nsis-bundle-3.12.tar.gz'
-          New-Item -ItemType Directory -Force -Path (Split-Path $archive) | Out-Null
-          if (Test-Path (Join-Path $bundleRoot 'elevate.exe')) {
-            Write-Host "NSIS bundle already prepared: $bundleRoot"
-            "ELECTRON_BUILDER_NSIS_DIR=$bundleRoot" >> $env:GITHUB_ENV
-            return
-          }
-          $url = 'https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis@1.2.1/nsis-bundle-3.12.tar.gz'
-          Invoke-WebRequest -Uri $url -OutFile $archive -UseBasicParsing
-          New-Item -ItemType Directory -Force -Path $bundleRoot | Out-Null
-          # tar.gz 顶层为 nsis-bundle/，strip 掉该层，使 elevate.exe 落在 bundleRoot 根
-          tar.exe -xzf $archive -C $bundleRoot --strip-components=1
-          $elevate = Join-Path $bundleRoot 'elevate.exe'
-          if (-not (Test-Path $elevate)) {
-            throw "elevate.exe not found after extracting NSIS bundle"
-          }
-          Write-Host "NSIS bundle prepared at $bundleRoot (elevate.exe $((Get-Item $elevate).Length) bytes)"
-          "ELECTRON_BUILDER_NSIS_DIR=$bundleRoot" >> $env:GITHUB_ENV
+          yarn workspace ${{ env.DSH_WINDOWS_WORKSPACE }} dist:win
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build Windows installer + portable
+      - name: Build Windows portable (reuse unpacked)
         shell: pwsh
         env:
           DSH_PACKAGE_CHECK_ALREADY_RAN: '1'
@@ -165,8 +149,6 @@ jobs:
           DSH_WINDOWS_REUSE_UNPACKED: '1'
           DSH_DESKTOP_PACKAGING_RUN_DIR: ${{ runner.temp }}
         run: |
-          yarn workspace ${{ env.DSH_WINDOWS_WORKSPACE }} dist:win
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           yarn workspace ${{ env.DSH_WINDOWS_WORKSPACE }} dist:win-portable
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
