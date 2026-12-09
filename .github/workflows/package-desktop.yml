@@ -121,11 +121,17 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # 打包前必须先构建工作区（生成 lib/main.js 等产物）：check:*:platform 内含
+      # market build + 桌面壳 build + verify:frontend，缺它会报 Missing Next payload: lib/main.js。
+      - name: Build packaging workspaces (preflight)
+        run: yarn workspace ${{ env.DSH_WINDOWS_WORKSPACE }} check:win-package:platform
+
       - name: Build Windows installer + portable
         shell: pwsh
         env:
           DSH_PACKAGE_CHECK_ALREADY_RAN: '1'
           DSH_WINDOWS_PACKAGE_COMPRESSION: normal
+          DSH_WINDOWS_REUSE_UNPACKED: '1'
           DSH_DESKTOP_PACKAGING_RUN_DIR: ${{ runner.temp }}
         run: |
           yarn workspace ${{ env.DSH_WINDOWS_WORKSPACE }} dist:win
@@ -244,11 +250,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends rpm fakeroot dpkg
 
+      # 打包前必须先构建工作区（生成 lib/main.js 等产物），同 Windows，缺它会报 Missing Next payload。
+      - name: Build packaging workspaces (preflight)
+        run: yarn workspace ${{ env.DSH_LINUX_WORKSPACE }} check:linux-package:platform
+
       - name: Build Linux artifacts
         env:
           DSH_PACKAGE_CHECK_ALREADY_RAN: '1'
           DSH_LINUX_PACKAGE_COMPRESSION: normal
-          DSH_LINUX_PACKAGE_TARGETS: AppImage,deb,tar.gz
+          DSH_LINUX_PACKAGE_TARGETS: AppImage,deb
           DSH_DESKTOP_PACKAGING_RUN_DIR: ${{ runner.temp }}
         run: yarn workspace ${{ env.DSH_LINUX_WORKSPACE }} dist:linux
 
@@ -267,7 +277,7 @@ jobs:
       - name: Write checksums
         run: |
           cd "${{ env.DSH_LINUX_WORKSPACE }}/dist"
-          files=$(ls -1 *.AppImage *.deb *.tar.gz 2>/dev/null || true)
+          files=$(ls -1 *.AppImage *.deb 2>/dev/null || true)
           if [ -z "$files" ]; then echo "No Linux artifacts produced" >&2; exit 1; fi
           sha256sum $files > "SHA256SUMS-${{ matrix.arch }}.txt"
 
@@ -278,7 +288,6 @@ jobs:
           path: |
             dsh-desktop-anywhere-labs/${{ env.DSH_LINUX_WORKSPACE }}/dist/*.AppImage
             dsh-desktop-anywhere-labs/${{ env.DSH_LINUX_WORKSPACE }}/dist/*.deb
-            dsh-desktop-anywhere-labs/${{ env.DSH_LINUX_WORKSPACE }}/dist/*.tar.gz
             dsh-desktop-anywhere-labs/${{ env.DSH_LINUX_WORKSPACE }}/dist/SHA256SUMS-*.txt
           if-no-files-found: error
           compression-level: 0
